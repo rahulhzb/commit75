@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useRouter } from 'expo-router';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { toLocalDateKey } from '@/lib/date';
 import {
-  createChallengeWithRules,
   getActiveChallenge,
   getCheckIn,
   getRules,
@@ -14,27 +15,11 @@ import {
   upsertCheckIn,
 } from '@/lib/repository';
 
-const DEFAULT_RULE_TITLES = [
-  'Drink 2L of water',
-  'Workout or walk 30 minutes',
-  'Read 10 pages',
-  'No junk food',
-  '10 minutes of reflection',
-];
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 24,
     gap: 12,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#808080',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
   },
   button: {
     borderRadius: 10,
@@ -82,13 +67,13 @@ const styles = StyleSheet.create({
 });
 
 export default function TodayScreen() {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [rules, setRules] = useState<Rule[]>([]);
   const [completedRuleIds, setCompletedRuleIds] = useState<number[]>([]);
-  const [newChallengeTitle, setNewChallengeTitle] = useState('My Commit75 Challenge');
 
   const todayDateKey = useMemo(() => toLocalDateKey(), []);
 
@@ -120,27 +105,11 @@ export default function TodayScreen() {
     }
   }, [todayDateKey]);
 
-  useEffect(() => {
-    void loadTodayData();
-  }, [loadTodayData]);
-
-  const handleCreateChallenge = useCallback(async () => {
-    const title = newChallengeTitle.trim();
-    if (!title || saving) {
-      return;
-    }
-
-    setSaving(true);
-    setErrorMessage(null);
-    try {
-      await createChallengeWithRules(title, todayDateKey, 'flexible', DEFAULT_RULE_TITLES);
-      await loadTodayData();
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to create challenge.');
-    } finally {
-      setSaving(false);
-    }
-  }, [loadTodayData, newChallengeTitle, saving, todayDateKey]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadTodayData();
+    }, [loadTodayData])
+  );
 
   const handleToggleRule = useCallback(
     async (ruleId: number) => {
@@ -178,34 +147,16 @@ export default function TodayScreen() {
   }
 
   if (!challenge) {
-    const createDisabled = saving || newChallengeTitle.trim().length === 0;
-
     return (
       <ThemedView style={styles.container}>
         <ThemedText type="title">Today</ThemedText>
-        <ThemedText type="subtitle">Create your first challenge</ThemedText>
-        <ThemedText style={styles.muted}>
-          Quick start for testing persistence: title + 5 default rules.
-        </ThemedText>
-        <TextInput
-          value={newChallengeTitle}
-          onChangeText={setNewChallengeTitle}
-          placeholder="Challenge title"
-          style={styles.input}
-        />
-        <ThemedText type="defaultSemiBold">Default rules</ThemedText>
-        {DEFAULT_RULE_TITLES.map((ruleTitle) => (
-          <ThemedText key={ruleTitle} style={styles.muted}>
-            - {ruleTitle}
-          </ThemedText>
-        ))}
+        <ThemedText>Create your first challenge to start checking in daily.</ThemedText>
         <Pressable
           onPress={() => {
-            void handleCreateChallenge();
+            router.push('../create-challenge');
           }}
-          disabled={createDisabled}
-          style={[styles.button, createDisabled && styles.buttonDisabled]}>
-          <ThemedText style={styles.buttonText}>Create challenge</ThemedText>
+          style={styles.button}>
+          <ThemedText style={styles.buttonText}>Create Challenge</ThemedText>
         </Pressable>
         {errorMessage ? <ThemedText>{errorMessage}</ThemedText> : null}
       </ThemedView>
